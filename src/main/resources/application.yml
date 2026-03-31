@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: kafka-spring-demo
+
+  kafka:
+    # ── Broker ──────────────────────────────────────────────────────────────────
+    bootstrap-servers: localhost:9092
+
+    # ── Producer ────────────────────────────────────────────────────────────────
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # JsonSerializer do Spring serializa objetos Java automaticamente
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all                  # aguarda confirmação de todas as réplicas
+      retries: 3
+      compression-type: snappy
+      properties:
+        # Adiciona o tipo Java no header da mensagem (necessário para desserializar)
+        spring.json.add.type.headers: true
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        linger.ms: 5
+        batch.size: 16384
+
+    # ── Consumer ────────────────────────────────────────────────────────────────
+    consumer:
+      group-id: group-estoque          # grupo padrão (pode ser sobrescrito no @KafkaListener)
+      auto-offset-reset: earliest      # começa do início se não houver offset salvo
+      enable-auto-commit: false        # commit manual via Acknowledgment
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        # Pacotes confiáveis para desserialização (evita ClassCastException)
+        spring.json.trusted.packages: "com.exemplo.kafka.model"
+        # Ignora o tipo do header e usa o tipo do @KafkaListener
+        spring.json.use.type.headers: false
+
+    # ── Listener Container ───────────────────────────────────────────────────────
+    listener:
+      ack-mode: manual_immediate       # commit só quando Acknowledgment.acknowledge() for chamado
+      concurrency: 3                   # 3 threads por listener (paralelismo dentro de uma instância)
+      missing-topics-fatal: false      # não falha na inicialização se o tópico não existir ainda
+
+# ── Tópicos (nomes centralizados) ───────────────────────────────────────────────
+app:
+  kafka:
+    topics:
+      pedidos: pedidos
+      pagamentos: pagamentos
+      notificacoes: notificacoes
+
+# ── Actuator ────────────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics
+  endpoint:
+    health:
+      show-details: always
+
+# ── Logging ─────────────────────────────────────────────────────────────────────
+logging:
+  level:
+    com.exemplo.kafka: DEBUG
+    org.springframework.kafka: INFO
